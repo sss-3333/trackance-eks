@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trackance</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/planner.js" defer></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="brand">
+      <div><h1>Trackance</h1><p class="tagline">A place to keep every client project in view</p></div>
+      <div id="account" hidden><span id="username"></span><button id="logout" class="secondary">Sign out</button></div>
+    </header>
+    <section id="login-panel" class="panel" hidden>
+      <h2>Sign in to your planner</h2>
+      <form id="login-form" class="login">
+        <label>Username<input name="username" autocomplete="username" required maxlength="50"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </section>
+    <section id="planner" hidden>
+      <div class="panel">
+        <h2>New project</h2>
+        <form id="add-form">
+          <label>Project name<input name="name" required maxlength="255" placeholder="Project name"></label>
+          <label>Client<input name="client" required maxlength="255" placeholder="Client"></label>
+          <label>Deadline (optional)<input name="deadline" type="date"></label>
+          <label class="wide">Next action<input name="nextAction" maxlength="2000" placeholder="Next action (optional)"></label>
+          <button type="submit">Add project</button>
+        </form>
+      </div>
+      <div class="list-heading"><h2>Projects <span id="count"></span></h2><button id="refresh" class="secondary">Refresh</button></div>
+      <div class="cards" id="cards"></div>
+    </section>
+    <p id="initial" role="status">Connecting to your planner…</p>
+    <p class="toast" id="toast" role="status"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,38 @@
+:root{--bg:#F7F3F6;--bg-deep:#F1E9EF;--card:#FFFDFC;--ink:#2E1F2E;--ink-soft:#6B5A68;--velvet:#4A2545;--velvet-light:#6B3A66;--rose:#C98CA7;--gold:#C9A15A;--sage:#8FA68E;--grey:#A79AA5;--line:#E9DEE6}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:radial-gradient(ellipse 120% 80% at 50% -10%,var(--bg-deep),var(--bg));padding:64px 24px 100px}
+.wrap{max-width:720px;margin:auto}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:48px}
+h1{font-family:Fraunces,Georgia,serif;font-size:clamp(2.2rem,5vw,3rem);letter-spacing:-.02em;margin:0 0 8px;color:var(--velvet)}
+.tagline{color:var(--ink-soft);margin:0;line-height:1.5}
+#account{display:flex;align-items:center;gap:10px;font-size:.9rem;color:var(--ink-soft)}
+.panel,.card{background:var(--card);border-radius:20px;box-shadow:0 1px 2px rgba(74,37,69,.06),0 8px 24px rgba(74,37,69,.07);padding:28px;margin-bottom:24px}
+h2{font-family:ui-monospace,monospace;font-weight:500;font-size:.8rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 14px}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:flex;flex-direction:column;gap:6px;flex:1 1 180px;font-size:.82rem;color:var(--ink-soft)}
+label.wide{flex-basis:100%}
+.login{flex-direction:column;align-items:stretch}.login label{flex:initial}
+input{font:inherit;font-size:1rem;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-width:0;width:100%}
+button,select{font:inherit;font-weight:600;font-size:.9rem;padding:12px 20px;border:0;border-radius:12px;background:linear-gradient(160deg,var(--velvet-light),var(--velvet));color:var(--bg);cursor:pointer}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--velvet-light);outline-offset:2px}
+button.secondary{background:var(--bg);color:var(--velvet);border:1px solid var(--line)}
+.cards{display:grid;gap:14px}
+.card{position:relative;overflow:hidden;border-radius:16px;padding:20px 22px 20px 28px;margin:0}
+.card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--grey)}
+.card[data-status="In Progress"]:before{background:var(--gold)}
+.card[data-status="Waiting on Client"]:before{background:var(--rose)}
+.card[data-status="Done"]:before{background:var(--sage)}
+.card-top,.list-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.card-name{font:500 1.2rem Georgia,serif;overflow-wrap:anywhere}
+.card-meta{font-size:.88rem;color:var(--ink-soft);overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0 0}
+.card-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+select{background:var(--bg);color:var(--velvet);border:1px solid var(--line);font-size:.75rem;padding:8px;border-radius:20px}
+.icon-btn{background:none;color:var(--ink-soft);padding:8px;border-radius:8px}
+.icon-btn:hover{background:var(--bg)}
+.empty{text-align:center;padding:40px;color:var(--ink-soft)}
+.error{color:#a12a45}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--velvet);color:white;border-radius:12px;padding:12px 22px;opacity:0;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+@media(max-width:480px){body{padding:32px 16px 80px}.panel{padding:20px}.brand{margin-bottom:28px}.card-actions{width:100%}}
