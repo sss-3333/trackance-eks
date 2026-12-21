@@ -95,7 +95,3 @@ npm audit --omit=dev
 ```
 
 The integration suite exercises login, CRUD, user isolation, CSRF, and session/project persistence after a backend restart. Supply PostgreSQL connection variables for a disposable, freshly created database named `trackance_test`, then run `RUN_DB_TESTS=1 npm run test:integration`. It refuses to run against any other DB name and refuses to seed a previously populated test DB. Never point tests at the real RDS database.
-
-## Next phase
-
-Terraform provisions EKS, ECR, RDS, VPC and IAM. GitHub Actions tests and scans both images then pushes immutable digests. Helm and Argo CD deploy from Git. Gateway API, ExternalDNS and CertManager provide HTTPS, and Prometheus/Grafana monitor the application and cluster.
