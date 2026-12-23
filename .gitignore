@@ -6,3 +6,11 @@ node_modules/
 *.key
 coverage/
 .DS_Store
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
