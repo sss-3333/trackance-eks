@@ -68,7 +68,7 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     # Waits here until a reviewer approves it on GitHub
-    environment: sss-production
+    environment: production
     defaults:
       run:
         working-directory: infra/main
