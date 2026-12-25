@@ -1,0 +1,101 @@
+name: Terraform Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/main/**"
+      - "infra/modules/**"
+      - "infra/.checkov.yaml"
+      - ".github/workflows/terraform-deploy.yml"
+  workflow_dispatch: {}
+
+permissions:
+  id-token: write   # required to request the OIDC token
+  contents: read
+
+# Deploy and destroy share this group, so they never run at the same time
+concurrency: terraform
+
+env:
+  AWS_REGION: eu-west-2
+  # The plan contains the database password, so it goes in the private state bucket.
+  # GitHub artifacts on a public repo can be downloaded by other people
+  PLAN_FILE: s3://trackance-eks-tfstate-024562127247/plans/${{ github.run_id }}.tfplan
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/main
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8"
+
+      # Fails if any file isn't formatted; fix with: terraform fmt -recursive infra
+      - name: Terraform format check
+        run: terraform fmt -check -diff -recursive ..
+
+      # Skipped checks and their reasons are in infra/.checkov.yaml
+      - name: Checkov security scan
+        run: pipx run checkov==3.4.16 -d . --config-file ../.checkov.yaml
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Save plan for the apply job
+        run: aws s3 cp tfplan "$PLAN_FILE"
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    # Waits here until a reviewer approves it on GitHub
+    environment: sss-production
+    defaults:
+      run:
+        working-directory: infra/main
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      # Applies exactly the plan that was approved
+      - name: Terraform apply
+        run: |
+          aws s3 cp "$PLAN_FILE" tfplan
+          terraform apply -input=false tfplan
+
+      - name: Delete saved plan
+        if: always()
+        run: aws s3 rm "$PLAN_FILE"

@@ -25,7 +25,11 @@ resource "aws_iam_role" "github_actions" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:sss-3333@120253226/trackance-eks@1506305179:ref:refs/heads/main"
+            # Jobs that use a GitHub environment identify themselves by its name, not the branch
+            "token.actions.githubusercontent.com:sub" = [
+              "repo:sss-3333@120253226/trackance-eks@1506305179:ref:refs/heads/main",
+              "repo:sss-3333@120253226/trackance-eks@1506305179:environment:production"
+            ]
           }
         }
       }
@@ -98,4 +102,11 @@ resource "aws_iam_role_policy" "ecr_push" {
       }
     ]
   })
+}
+
+# Broad on purpose: the pipeline creates VPC, EKS, RDS and IAM resources.
+# Only workflows on this repo's main branch can use the role (see the trust policy above)
+resource "aws_iam_role_policy_attachment" "github_actions_admin" {
+  role       = aws_iam_role.github_actions.name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }

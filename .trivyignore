@@ -1,0 +1,11 @@
+# Vulnerabilities Trivy skips. Only add one if it can't affect the app, and say why.
+
+# busybox in the frontend image: small command-line tools that nginx never runs.
+# Remove these once the nginx base image includes the fixed busybox.
+
+# Only affects resuming FTP downloads with wget
+CVE-2026-124747
+# Only affects busybox's own web server; we use nginx
+CVE-2026-140044
+# Crash in the shell; the app never passes user input to a shell
+CVE-2026-38754

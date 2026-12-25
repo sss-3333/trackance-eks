@@ -1,0 +1,33 @@
+# Checkov settings for the deploy pipeline. Every skipped check needs a reason.
+framework:
+  - terraform
+compact: true
+quiet: true
+
+skip-check:
+  # Cost: worth it in production, not for a short-lived learning project
+  - CKV_AWS_157  # RDS Multi-AZ
+  - CKV_AWS_118  # RDS enhanced monitoring
+  - CKV_AWS_353  # RDS performance insights
+  - CKV_AWS_129  # RDS logs sent to CloudWatch
+  - CKV2_AWS_30  # RDS query logging
+  - CKV2_AWS_11  # VPC flow logs
+  - CKV_AWS_338  # Keep logs for a year (we keep 7 days)
+  - CKV_AWS_37   # All EKS log types (we keep api, audit and authenticator)
+  - CKV_AWS_158  # Own KMS key for logs (AWS already encrypts them)
+
+  # The environment is destroyed between sessions and only holds demo data
+  - CKV_AWS_293  # RDS deletion protection
+  - CKV2_AWS_60  # Copy tags to RDS snapshots
+
+  # Already covered
+  - CKV_AWS_58   # EKS encrypts secrets by default since version 1.28
+  - CKV_AWS_226  # RDS minor upgrades are on by default
+  - CKV_AWS_339  # Checkov's version list doesn't include 1.36 yet
+  - CKV_AWS_161  # RDS IAM login; the app uses a password over a private network
+  - CKV2_AWS_12  # Default security group; nothing uses it
+
+  # Accepted risk, not minor: kubectl and GitHub Actions connect over the internet.
+  # Access still needs AWS IAM credentials.
+  - CKV_AWS_38   # EKS public endpoint open to any IP
+  - CKV_AWS_39   # EKS public endpoint enabled

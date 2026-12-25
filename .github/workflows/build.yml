@@ -1,0 +1,66 @@
+name: Build and Push
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".trivyignore"
+      - ".github/workflows/build.yml"
+  workflow_dispatch: {}
+
+permissions:
+  id-token: write   # required to request the OIDC token
+  contents: read
+
+env:
+  AWS_REGION: eu-west-2
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    # Runs this job twice at the same time, once per image
+    strategy:
+      matrix:
+        component: [frontend, backend]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set image name
+        run: echo "IMAGE=${{ steps.ecr-login.outputs.registry }}/trackance-eks/${{ matrix.component }}:${{ github.sha }}" >> "$GITHUB_ENV"
+
+      # The commit SHA is the tag, so every image traces back to its code
+      - name: Build image
+        run: docker build -t "$IMAGE" app/${{ matrix.component }}
+
+      # Fails the job, before the push, on serious vulnerabilities that have a fix.
+      # Pinned to a commit because a tag can be moved to different code
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+      - name: Push image
+        run: docker push "$IMAGE"
+
+      - name: Job summary
+        run: 'echo "Pushed trackance-eks/${{ matrix.component }}:${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"'

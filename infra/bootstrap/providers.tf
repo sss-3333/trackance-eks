@@ -11,4 +11,7 @@ terraform {
 
 provider "aws" {
   region = var.aws_region
+
+  # Refuse to run against any other AWS account
+  allowed_account_ids = ["024562127247"]
 }
