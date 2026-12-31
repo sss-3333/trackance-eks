@@ -18,6 +18,8 @@ prometheus:
         memory: 512Mi
 
 grafana:
+  deploymentStrategy:
+    type: Recreate # stop the old pod before starting the new one
   resources:
     requests:
       cpu: 25m
