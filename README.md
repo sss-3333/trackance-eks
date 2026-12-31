@@ -149,6 +149,23 @@ Argo CD handles the last step. To release a new version, I change the image tag 
 
 ---
 
+## Project Management
+
+I planned and tracked this build with [GitHub Projects](https://github.com/sss-3333/trackance-eks/projects),
+which is built into the repo. Each piece of work is a
+[GitHub issue](https://github.com/sss-3333/trackance-eks/issues?q=is%3Aissue) on the board:
+
+- **Split by area** - labels separate the one-off bootstrap, Terraform modules,
+  Kubernetes, CI/CD and documentation
+- **Acceptance criteria** - each Terraform module issue lists what it needs before it
+  counts as done, and which issues it depends on
+- **Decisions recorded** - closing comments link to the commits and explain anything
+  that changed. For example, I planned an
+  [ALB module](https://github.com/sss-3333/trackance-eks/issues/10), but replaced it with
+  Traefik behind a Network Load Balancer
+
+---
+
 ## Local Setup
 
 **Clone the repo:**
