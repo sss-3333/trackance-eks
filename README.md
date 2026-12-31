@@ -6,6 +6,10 @@ with Terraform, with HTTPS on a custom domain and CI/CD pipelines behind it.
 
 **Live:** [https://eks.trackance.co.uk](https://eks.trackance.co.uk)
 
+## Live Demo
+
+[Watch the demo on Loom](https://www.loom.com/share/11016f7f5c254a9184f7959b15378f22)
+
 ## Overview
 
 This is the next step on from my [ECS project](https://github.com/sss-3333/ECS-project),
