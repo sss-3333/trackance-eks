@@ -229,6 +229,14 @@ run **Terraform Destroy** from the Actions tab.
   it served its own default certificate instead of mine. Its logs showed it needed newer
   Gateway API types than the ones I had installed, so it was ignoring my Gateway. I
   moved to the previous Traefik version, which works with the types I have.
+- **Restarting Grafana took my site down.** One of my nodes kept freezing, and the first
+  time it took Traefik and the live site with it. The Grafana chart was generating a new
+  random password when Argo CD synced, which restarted Grafana. Each restart ran the old
+  and new copies side by side at about 400 MB each, and Prometheus showed the node's free
+  memory falling from about 540 MB to 65 MB. I set `maxSurge: 0` so the old copy stops
+  before the new one starts, and rebooted the frozen node to get Argo CD syncing again.
+  The password still changes, so the next step is to give Grafana a fixed one from a
+  Kubernetes Secret.
 - **Not every problem is in the code.** With everything else fixed, my load balancer
   stayed on `<pending>`. The events on the Kubernetes service showed that AWS was
   refusing to create load balancers on my account, so no change to my files would have
