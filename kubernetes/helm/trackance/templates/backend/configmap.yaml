@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  PGHOST: {{ .Values.database.host }}
+  PGPORT: "5432"
+  PGDATABASE: trackance
+  PGUSER: trackance
+  PGSSL_CA_FILE: /etc/rds/rds-ca.pem
+  APP_ORIGIN: https://{{ .Values.domain }}
+  TRUST_PROXY_HOPS: "1" 
+---
+# AWS's public certificate, so the backend can check it's really talking to RDS
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rds-ca
+data:
+  rds-ca.pem: |
+{{ .Files.Get "files/rds-ca.crt" | indent 4 }}

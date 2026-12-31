@@ -1,0 +1,16 @@
+provider:
+  name: aws
+
+sources:
+  - gateway-httproute
+
+domainFilters:
+  - eks.trackance.co.uk
+
+policy: upsert-only
+
+txtOwnerId: trackance-eks
+txtPrefix: "edns-%{record_type}."
+
+serviceAccount:
+  name: external-dns

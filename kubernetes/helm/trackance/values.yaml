@@ -1,0 +1,18 @@
+frontend:
+  image: 024562127247.dkr.ecr.eu-west-2.amazonaws.com/trackance-eks/frontend
+  tag: 45b2e92c7b5f280537edeef23e45790caa1c6c6c # the commit the image was built from
+  replicas: 2
+
+backend:
+  image: 024562127247.dkr.ecr.eu-west-2.amazonaws.com/trackance-eks/backend
+  tag: 45b2e92c7b5f280537edeef23e45790caa1c6c6c
+  replicas: 2
+
+database:
+  host: trackance-eks.c14m0kc4ku4u.eu-west-2.rds.amazonaws.com
+
+domain: eks.trackance.co.uk
+
+# Turn on once Traefik and cert-manager are installed
+gateway:
+  enabled: false

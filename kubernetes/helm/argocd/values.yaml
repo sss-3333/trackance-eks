@@ -1,0 +1,33 @@
+#defines specific configuration for installing argocd
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+applicationSet: 
+  replicas: 0
+
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+server:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+redis: # cache
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi

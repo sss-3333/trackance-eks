@@ -1,0 +1,18 @@
+{{- if .Values.gateway.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: trackance
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt 
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: https
+      hostname: {{ .Values.domain }}
+      port: 8443 
+      protocol: HTTPS
+      tls:
+        certificateRefs:
+          - name: trackance-tls
+{{- end }}
