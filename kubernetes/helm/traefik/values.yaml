@@ -1,37 +1,18 @@
 providers:
   kubernetesGateway:
     enabled: true
-    statusAddress:
-      service:
-        enabled: true
-  kubernetesIngress:
-    enabled: false
-  kubernetesCRD:
-    enabled: false
 
 gateway:
-  enabled: false
-
-gatewayClass:
-  enabled: true
-  name: traefik
-
-service:
-  type: LoadBalancer
-  annotations:
-    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+  enabled: false # ours is in the trackance chart
 
 ports:
   web:
-    port: 80
-    containerPort: 80
-  websecure:
-    port: 443
-    containerPort: 443
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
 
-securityContext:
-  capabilities:
-    drop: [ALL]
-    add: [NET_BIND_SERVICE]
-  readOnlyRootFilesystem: true
-  allowPrivilegeEscalation: false
+service:
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
