@@ -1,97 +1,246 @@
-# Trackance EKS — application foundation
+# Trackance on EKS - Client Project Status Tracker
 
-An EKS-oriented refactor of [Trackance ECS](https://github.com/sss-3333/ECS-project). This package is **only the application layer**; AWS infrastructure, Helm, Gateway API resources and Argo CD will be added separately.
+A lightweight project status tracker for freelancers and small teams,
+containerised with Docker, deployed to AWS EKS with Argo CD, and provisioned
+with Terraform, with HTTPS on a custom domain and CI/CD pipelines behind it.
 
-The original planner used Express to serve its static UI and read/write `data.json`. This version preserves the existing purple planner aesthetic, four status values, UUID project IDs, client names and next actions, and adds an optional deadline. Its two containers can build and deploy independently.
+**Live:** [https://eks.trackance.co.uk](https://eks.trackance.co.uk)
 
-## Structure
+## Overview
 
-- `app/frontend/`: static HTML/CSS/JavaScript served by unprivileged NGINX (port 8080).
-- `app/backend/`: Node.js/Express API (port 3000), PostgreSQL data access, sessions, migrations, seeding and tests.
-- `compose.yaml`: optional local test environment with persistent PostgreSQL volume.
-- `app/backend/migrations/001_initial.sql`: users, projects, sessions and indexes.
+This is the next step on from my [ECS project](https://github.com/sss-3333/ECS-project),
+which ran Trackance as a single container on ECS Fargate. I built this version to
+learn how the same app is deployed end-to-end on Kubernetes, using GitOps.
 
-## Account model
+The app is a client project tracker. For this version I split it into a separate
+frontend and backend, and replaced the JSON file with a PostgreSQL database. It
+has two accounts, `admin` and `demo`. Both have the same access, but each one only
+sees its own projects.
 
-Only two predefined application accounts exist: `admin` and `demo`. Both have the same permissions over their own projects; there is no privileged user-management UI. Passwords are salted scrypt hashes. PostgreSQL sessions survive backend restarts. Every project operation derives ownership from the verified session and constrains by `user_id`. Login is rate-limited per backend process; a shared limiter would be a future requirement for a multi-replica public deployment. The demo account is shared by anyone who knows its credentials, so only use synthetic demo data.
+**Stack:** Node.js / Express backend, HTML/CSS/JS frontend on NGINX, PostgreSQL.
+Docker (non-root). Terraform. AWS (EKS, RDS, VPC, Route 53, ECR). Kubernetes
+(Helm, Argo CD, Traefik, cert-manager, ExternalDNS, Prometheus, Grafana).
+GitHub Actions with OIDC.
 
-The initial migration creates an empty planner for each account. Old ECS data is **not** imported: its ownership was unspecified, and automatically exposing it to demo users would be inappropriate.
+---
 
-## Local development (optional)
+## AWS Components
 
-Docker Compose v2 is required. The EKS deployment can instead use the two Dockerfiles directly.
+- **EKS** - managed Kubernetes control plane, with three `t3.small` worker nodes
+- **RDS PostgreSQL** - private database, only reachable from the cluster on port 5432
+- **Network Load Balancer** - created by Kubernetes for Traefik, passes traffic into the cluster
+- **VPC** - 2 Availability Zones; public subnets for the load balancer and NAT Gateway, private subnets for the nodes, database subnets for RDS
+- **Internet Gateway** - internet access for the public subnets
+- **NAT Gateway** - outbound-only internet access for the nodes (single, shared across both AZs)
+- **Route 53** - hosted zone for the custom domain
+- **ECR** - private image repositories for the frontend and backend, immutable tags
+- **CloudWatch Logs** - EKS control plane logs
+- **IAM** - OIDC role for the pipelines, plus Pod Identity roles for cert-manager and ExternalDNS
+- **S3** - Terraform state, with native locking
 
-1. Copy `.env.example` to `.env` (gitignored).
-2. Set a strong PostgreSQL password, distinct admin and demo passwords (at least 12 bytes), and a random session secret of at least 32 bytes. Generate one with `openssl rand -hex 32`. Never commit real secrets.
-3. Run:
+## Kubernetes Components
 
-```sh
+- **Argo CD** - watches this repo and keeps the cluster matching it
+- **Traefik** - receives all web traffic and routes it using the Gateway API
+- **cert-manager** - gets and renews the TLS certificate from Let's Encrypt
+- **ExternalDNS** - creates the Route 53 record for the domain
+- **Prometheus and Grafana** - collect and display cluster metrics
+- **Trackance** - my own Helm chart for the frontend, backend and database migration
+
+## Architecture
+
+![Architecture diagram](/docs/architecture.png)
+
+Solid arrows = real traffic (what a user's request or a node's own outbound connection actually travels through)
+Dashed arrows = configuration, permissions, or deployment relationships
+
+**How it all fits together:**
+- A request starts with a DNS lookup against Route 53, resolving
+  `eks.trackance.co.uk` to the Network Load Balancer
+- Traffic enters through the Internet Gateway and hits the load balancer, which
+  passes it to Traefik inside the cluster
+- Traefik redirects HTTP to HTTPS and handles the TLS certificate. It sends `/`
+  to the frontend and `/api` to the backend
+- The backend connects to RDS over TLS. The database sits in its own subnets, and
+  its security group only allows traffic from the cluster
+- The nodes run in private subnets, so their outbound connections (such as pulling
+  images) go out through the NAT Gateway
+- GitHub Actions authenticates to AWS using OIDC (no stored AWS keys), pushes
+  images to ECR, and runs Terraform
+- Argo CD runs inside the cluster and pulls the Kubernetes files from this repo,
+  so the pipelines never need access to the cluster
+
+A few specific decisions worth explaining:
+
+- **Terraform for AWS, Argo CD for Kubernetes.** Terraform builds the cluster and
+  everything around it. Argo CD manages what runs inside it. Only Argo CD itself
+  is installed by hand, because it can't install itself.
+- **App of apps.** `root.yaml` points Argo CD at `kubernetes/argocd/apps`, so
+  adding a file there adds an application to the cluster.
+- **Gateway API with Traefik.** Gateway API is the newer replacement for Ingress,
+  and it keeps the entry point (`Gateway`) separate from the routes (`HTTPRoute`).
+- **Pod Identity instead of permissions on the nodes.** Only cert-manager and
+  ExternalDNS can change DNS records, and only in this one hosted zone.
+- **One NAT Gateway and a single-AZ database.** Running one of each per AZ is more
+  resilient, but costs more than this project needs.
+- **GitHub OIDC and the state bucket live in their own `bootstrap/` state,** so
+  destroying the main infrastructure can't remove the pipeline's own access.
+- **The GitHub Actions role uses `AdministratorAccess`.** This is a shortcut, as the
+  pipeline creates networking, EKS, RDS and IAM. Only this repo's `main` branch and
+  `production` environment can use the role. I'd replace it with a least-privilege
+  policy in a real environment.
+
+---
+
+## Project Structure
+
+```
+trackance-eks/
+├── app/
+│   ├── frontend/               # static site served by NGINX
+│   └── backend/                # Express API, migrations and tests
+├── infra/
+│   ├── bootstrap/              # state bucket and GitHub OIDC role
+│   ├── main/                   # connects the modules together
+│   └── modules/
+│       ├── vpc/
+│       ├── eks/
+│       ├── rds/
+│       ├── iam/
+│       └── ecr/
+├── kubernetes/
+│   ├── argocd/
+│   │   ├── root.yaml           # app of apps
+│   │   ├── apps/               # one file per application
+│   │   └── issuers/            # Let's Encrypt issuer
+│   └── helm/
+│       ├── trackance/          # my own chart
+│       ├── argocd/             # values for each tool
+│       ├── traefik/
+│       ├── cert-manager/
+│       ├── external-dns/
+│       └── monitoring/
+├── docs/                       # architecture diagram
+├── .github/workflows/
+│   ├── build.yml
+│   ├── terraform-deploy.yml
+│   └── terraform-destroy.yml
+├── compose.yaml                # run the app locally
+└── README.md
+```
+
+## CI/CD Pipelines
+
+| Pipeline | Trigger | What it does |
+|---|---|---|
+| **Build and Push** | Push to `app/`, or manual | Builds both images, scans them with Trivy, tags with the commit SHA, pushes to ECR |
+| **Terraform Deploy** | Push to `infra/main` or `infra/modules`, or manual | `fmt`, Checkov, `validate`, `plan`, then waits for my approval before `apply` |
+| **Terraform Destroy** | Manual only, requires typing `destroy` to confirm | Tears down the main infrastructure |
+
+All three authenticate to AWS via GitHub OIDC - no long-lived AWS keys stored
+anywhere in the repo or GitHub secrets.
+
+Argo CD handles the last step. To release a new version, I change the image tag in
+`kubernetes/helm/trackance/values.yaml` and push, and Argo CD rolls it out.
+
+---
+
+## Local Setup
+
+**Clone the repo:**
+```bash
+git clone https://github.com/sss-3333/trackance-eks.git
+cd trackance-eks
+```
+
+**Run the app locally (needs Docker):**
+```bash
+cp .env.example .env   # then set your own passwords and session secret
 docker compose up --build -d
-docker compose ps
+# visit http://localhost:8080
 ```
 
-4. Visit http://localhost:8080 and log in with the chosen admin/demo credentials. Compose runs one database migration/seed job before starting the backend. The development NGINX config forwards `/api/` to the backend over the same origin; in EKS Gateway API handles that routing.
-5. `docker compose down` removes containers but retains the database volume. Do not use `down -v` unless intentionally deleting local data.
-
-## Planned EKS deployment configuration
-
-| Component | Container port | Kubernetes service port |
-| --- | --- | --- |
-| frontend | 8080 | 80 |
-| backend | 3000 | 3000 |
-
-NGINX Gateway Fabric routes `/` to frontend and `/api` to backend; no path rewrite. Do not expose `/metrics`, `/health` or `/ready` through Gateway HTTPRoute; they are internal probe/scrape endpoints. Configure NetworkPolicy to permit only the appropriate Gateway and monitoring workloads to access backend and limit DB access to backend/migration workloads.
-
-Backend env (set via ConfigMap and protected Secret; no passwords in Git):
-
-| Name | Purpose |
-| --- | --- |
-| NODE_ENV | production |
-| PGHOST / PGPORT / PGDATABASE | private RDS endpoint, 5432, trackance |
-| PGUSER / PGPASSWORD | limited PostgreSQL runtime login (not RDS master) |
-| PGSSL_CA_FILE | path to mounted trusted RDS CA bundle; verified TLS required in production |
-| PGPOOL_MAX | default 5 |
-| SESSION_SECRET | shared stable randomly generated secret |
-| APP_ORIGIN | https://eks.trackance.co.uk (exact origin, no trailing slash) |
-| TRUST_PROXY_HOPS | set after validating trusted Gateway proxy chain; normally 1 for direct NLB → Gateway → backend, only accept network traffic from that proxy |
-
-Use a separate privileged migration connection to apply schema and seed via one Kubernetes Job (`node migrate.js && node seed.js`). Grant runtime permissions only on needed tables. Pass ADMIN_PASSWORD and DEMO_PASSWORD only to this Job. The seed is idempotent and intentionally never overwrites existing passwords. Run migrations before backend rollout and use a shared session secret across pods. RDS certificate bundle must be sourced from AWS and mounted; do not disable verification for production.
-
-For RDS, restrict TCP 5432 with security groups and keep it private. A dedicated DB owner/migration account may create schema, while application runtime should be restricted to data operations. Example grants **after migration**, using your actual role name:
-
-```sql
-GRANT CONNECT ON DATABASE trackance TO trackance_app;
-GRANT USAGE ON SCHEMA public TO trackance_app;
-GRANT SELECT ON users TO trackance_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON projects, sessions TO trackance_app;
-```
-
-Project IDs are generated in Node so runtime doesn't require identity sequence privileges for projects. Account seeding uses the migration identity.
-
-## API
-
-| Method | Path | Authentication |
-| --- | --- | --- |
-| POST | /api/login | Username/password; same-origin check |
-| GET | /api/me | Session; returns CSRF token |
-| POST | /api/logout | Session + X-CSRF-Token |
-| GET | /api/projects | Session |
-| POST | /api/projects | Session + X-CSRF-Token |
-| PATCH | /api/projects/:id | Session + X-CSRF-Token |
-| DELETE | /api/projects/:id | Session + X-CSRF-Token |
-| GET | /health | Internal liveness |
-| GET | /ready | Internal DB/schema readiness |
-| GET | /metrics | Internal Prometheus metrics |
-
-Payload uses original fields: `name`, `client`, `status`, `nextAction`, plus optional `deadline` (YYYY-MM-DD or empty string). The API never accepts client-supplied ownership.
-
-## Tests
-
-```sh
+**Run the backend unit tests:**
+```bash
 cd app/backend
 npm ci
 npm test
-npm audit --omit=dev
 ```
 
-The integration suite exercises login, CRUD, user isolation, CSRF, and session/project persistence after a backend restart. Supply PostgreSQL connection variables for a disposable, freshly created database named `trackance_test`, then run `RUN_DB_TESTS=1 npm run test:integration`. It refuses to run against any other DB name and refuses to seed a previously populated test DB. Never point tests at the real RDS database.
+**Reproduce the infrastructure:**
+
+You'll need an AWS account, Terraform, the AWS CLI, kubectl, Helm, and a domain
+with a Route 53 hosted zone. Replace my account ID, bucket name, domain, database
+address and repo URL with your own.
+
+```bash
+# 1. One-time: state bucket and GitHub OIDC role
+cd infra/bootstrap
+terraform init
+terraform apply
+```
+
+2. Add the role's ARN to GitHub as a repository variable called `AWS_ROLE_ARN`,
+   and create a `production` environment with yourself as the reviewer.
+3. Run **Terraform Deploy**, then **Build and Push**, from the Actions tab.
+4. Put your new image tags in `kubernetes/helm/trackance/values.yaml` and push.
+
+```bash
+# 5. Connect to the cluster and install Argo CD
+aws eks update-kubeconfig --name trackance-eks --region eu-west-2
+helm repo add argo https://argoproj.github.io/argo-helm
+helm install argocd argo/argo-cd --version 10.20.14 \
+  --namespace argocd --create-namespace \
+  -f kubernetes/helm/argocd/values.yaml
+```
+
+6. Create a Secret called `backend-secrets` in the `trackance` namespace, containing
+   `PGPASSWORD`, `SESSION_SECRET`, `ADMIN_PASSWORD` and `DEMO_PASSWORD`.
+
+```bash
+# 7. Hand everything else over to Argo CD
+kubectl apply -f kubernetes/argocd/root.yaml
+```
+
+**Tearing it down:**
+
+Remove the Traefik application first. Kubernetes created its load balancer, so
+Terraform doesn't know about it, and it will stop the VPC from being deleted. Then
+run **Terraform Destroy** from the Actions tab.
+
+---
+
+## Challenges & What I Learned
+
+- **One rejected Helm value took down three other things.** My Traefik values
+  included a setting that version of the chart doesn't allow, so Traefik never
+  installed. Traefik's application also installs the Gateway API types, so
+  cert-manager and ExternalDNS kept crashing and my Gateway couldn't be created. The
+  crashing pods were only a symptom. The real error was in Argo CD, on the Traefik
+  application.
+- **"Healthy" doesn't mean "deployed".** Argo CD showed Traefik as `Healthy` while
+  its sync status was `Unknown`, because nothing had been installed that could be
+  unhealthy. I now check both columns.
+- **Two tools can be healthy and still not work together.** Traefik was running, but
+  it served its own default certificate instead of mine. Its logs showed it needed newer
+  Gateway API types than the ones I had installed, so it was ignoring my Gateway. I
+  moved to the previous Traefik version, which works with the types I have.
+- **Not every problem is in the code.** With everything else fixed, my load balancer
+  stayed on `<pending>`. The events on the Kubernetes service showed that AWS was
+  refusing to create load balancers on my account, so no change to my files would have
+  helped.
+- **An environment name is part of the pipeline's identity.** My apply job failed
+  with an OIDC `AccessDenied` error because the workflow used a different GitHub
+  environment name from the one my IAM role trusted. The two have to match exactly.
+- **A Terraform plan can contain secrets.** Mine includes the database password, and
+  this repo is public, so the pipeline passes the plan between jobs through the
+  private S3 bucket instead of a GitHub artifact.
+
+---
+
+## Features To Add Later
+
+- Run the backend tests in the build pipeline
+- Update the image tag in Git automatically after each build
+- A least-privilege policy for the GitHub Actions role
+- A separate database login for the app, with fewer permissions than the migration
