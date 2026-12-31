@@ -19,7 +19,10 @@ prometheus:
 
 grafana:
   deploymentStrategy:
-    type: Recreate # stop the old pod before starting the new one
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0 # stop the old pod before starting the new one
+      maxUnavailable: 1
   resources:
     requests:
       cpu: 25m
