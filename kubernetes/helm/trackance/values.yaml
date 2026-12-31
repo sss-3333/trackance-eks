@@ -15,4 +15,4 @@ domain: eks.trackance.co.uk
 
 # Turn on once Traefik and cert-manager are installed
 gateway:
-  enabled: false
+  enabled: true
